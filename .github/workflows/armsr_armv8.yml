@@ -3,7 +3,7 @@ name: Build ImmortalWrt-25.12 for armsr_armv8
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 0 1,16 * *"
+    - cron: "0 0 1 * *"
 
 env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
