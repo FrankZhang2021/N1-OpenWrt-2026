@@ -10,6 +10,23 @@ patch -p1 -f < $(dirname "$0")/luci.patch
 rm -rf feeds/packages/lang/golang
 git clone https://github.com/sbwml/packages_lang_golang -b 26.x --depth=1 feeds/packages/lang/golang
 
+# Rust's optional llvm-tools component downloads rust-dev from the Rust CI
+# artifacts server. That artifact URL can be missing for this toolchain
+# revision, causing the host Rust build to fail with HTTP 404. The firmware
+# does not use llvm-tools, so omit that optional component from the build.
+RUST_MAKEFILE="feeds/packages/lang/rust/Makefile"
+if [ -f "$RUST_MAKEFILE" ]; then
+  if grep -q 'dist build-manifest rustc rust-std cargo llvm-tools rust-src' "$RUST_MAKEFILE"; then
+    sed -i 's/dist build-manifest rustc rust-std cargo llvm-tools rust-src/dist build-manifest rustc rust-std cargo rust-src/' "$RUST_MAKEFILE"
+  else
+    echo "ERROR: Rust build target list not found in $RUST_MAKEFILE"
+    exit 1
+  fi
+else
+  echo "ERROR: Rust Makefile not found at $RUST_MAKEFILE"
+  exit 1
+fi
+
 # 移除 openwrt feeds 过时的luci版本
 rm -rf feeds/luci/applications/luci-app-passwall
 rm -rf feeds/luci/applications/luci-app-mosdns
