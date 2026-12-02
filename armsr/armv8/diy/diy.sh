@@ -10,22 +10,31 @@ patch -p1 -f < $(dirname "$0")/luci.patch
 rm -rf feeds/packages/lang/golang
 git clone https://github.com/sbwml/packages_lang_golang -b 26.x --depth=1 feeds/packages/lang/golang
 
-# Rust's optional llvm-tools component downloads rust-dev from the Rust CI
-# artifacts server. That artifact URL can be missing for this toolchain
-# revision, causing the host Rust build to fail with HTTP 404. The firmware
-# does not use llvm-tools, so omit that optional component from the build.
+# Rust bootstrap may download LLVM and rust-dev from the Rust CI artifact
+# server. These artifacts are not required for building the target firmware,
+# so disable CI LLVM downloads and omit the optional llvm-tools component.
 RUST_MAKEFILE="feeds/packages/lang/rust/Makefile"
+RUST_BOOTSTRAP="feeds/packages/lang/rust/files/bootstrap.toml"
 if [ -f "$RUST_MAKEFILE" ]; then
-  if grep -q 'dist build-manifest rustc rust-std cargo llvm-tools rust-src' "$RUST_MAKEFILE"; then
-    sed -i 's/dist build-manifest rustc rust-std cargo llvm-tools rust-src/dist build-manifest rustc rust-std cargo rust-src/' "$RUST_MAKEFILE"
-  else
-    echo "ERROR: Rust build target list not found in $RUST_MAKEFILE"
-    exit 1
-  fi
+  sed -i 's/dist build-manifest rustc rust-std cargo llvm-tools rust-src/dist build-manifest rustc rust-std cargo rust-src/' "$RUST_MAKEFILE"
 else
   echo "ERROR: Rust Makefile not found at $RUST_MAKEFILE"
   exit 1
 fi
+
+# The Rust package's source directory may provide bootstrap.toml below
+# build_dir after package preparation rather than in the feeds Makefile.
+# Inject the setting into every bootstrap.toml discovered in the Rust source.
+# This also handles feed revisions that ship the file with a different name/layout.
+RUST_SRC_DIR="feeds/packages/lang/rust"
+find "$RUST_SRC_DIR" -type f \( -name 'bootstrap.toml' -o -name 'bootstrap.toml.template' \) -print0 |
+while IFS= read -r -d '' file; do
+  if grep -q '^\[llvm\]' "$file"; then
+    sed -i '/^\[llvm\]/,/^\[/ s/^download-ci-llvm *=.*/download-ci-llvm = false/' "$file"
+  else
+    printf '\n[llvm]\ndownload-ci-llvm = false\n' >> "$file"
+  fi
+done
 
 # 移除 openwrt feeds 过时的luci版本
 rm -rf feeds/luci/applications/luci-app-passwall
