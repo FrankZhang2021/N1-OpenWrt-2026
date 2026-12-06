@@ -1,5 +1,7 @@
 #!/bin/bash
 
+set -e
+
 # Adjust source code
 patch -p1 -f < $(dirname "$0")/luci.patch
 
@@ -10,22 +12,19 @@ patch -p1 -f < $(dirname "$0")/luci.patch
 rm -rf feeds/packages/lang/golang
 git clone https://github.com/sbwml/packages_lang_golang -b 26.x --depth=1 feeds/packages/lang/golang
 
-# Rust bootstrap may download LLVM and rust-dev from the Rust CI artifact
-# server. These artifacts are not required for building the target firmware,
-# so disable CI LLVM downloads and omit the optional llvm-tools component.
+# The Rust host build may try to download rust-dev/LLVM from the Rust CI
+# artifact server. These artifacts are unnecessary for this target build, so
+# disable CI LLVM downloads and remove llvm-tools from the build targets.
 RUST_MAKEFILE="feeds/packages/lang/rust/Makefile"
-RUST_BOOTSTRAP="feeds/packages/lang/rust/files/bootstrap.toml"
 if [ -f "$RUST_MAKEFILE" ]; then
-  sed -i 's/dist build-manifest rustc rust-std cargo llvm-tools rust-src/dist build-manifest rustc rust-std cargo rust-src/' "$RUST_MAKEFILE"
+  sed -i 's/ llvm-tools / /g' "$RUST_MAKEFILE"
 else
   echo "ERROR: Rust Makefile not found at $RUST_MAKEFILE"
   exit 1
 fi
 
-# The Rust package's source directory may provide bootstrap.toml below
-# build_dir after package preparation rather than in the feeds Makefile.
-# Inject the setting into every bootstrap.toml discovered in the Rust source.
-# This also handles feed revisions that ship the file with a different name/layout.
+# Rust source may be extracted only after make download/defconfig. Disable
+# bootstrap CI LLVM downloads for every bootstrap configuration found here.
 RUST_SRC_DIR="feeds/packages/lang/rust"
 find "$RUST_SRC_DIR" -type f \( -name 'bootstrap.toml' -o -name 'bootstrap.toml.template' \) -print0 |
 while IFS= read -r -d '' file; do
