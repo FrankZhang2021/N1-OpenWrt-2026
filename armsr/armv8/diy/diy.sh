@@ -12,28 +12,16 @@ patch -p1 -f < $(dirname "$0")/luci.patch
 rm -rf feeds/packages/lang/golang
 git clone https://github.com/sbwml/packages_lang_golang -b 26.x --depth=1 feeds/packages/lang/golang
 
-# The Rust host build may try to download rust-dev/LLVM from the Rust CI
-# artifact server. These artifacts are unnecessary for this target build, so
-# disable CI LLVM downloads and remove llvm-tools from the build targets.
+# Build LLVM from the Rust source tarball. Rust CI expires its binary artifacts.
 RUST_MAKEFILE="feeds/packages/lang/rust/Makefile"
-if [ -f "$RUST_MAKEFILE" ]; then
-  sed -i 's/ llvm-tools / /g' "$RUST_MAKEFILE"
-else
-  echo "ERROR: Rust Makefile not found at $RUST_MAKEFILE"
+sed -i \
+  -e 's/--set=llvm\.download-ci-llvm=true/--set=llvm.download-ci-llvm=false/' \
+  -e 's/ llvm-tools / /g' \
+  "$RUST_MAKEFILE"
+grep -Fq -- '--set=llvm.download-ci-llvm=false' "$RUST_MAKEFILE" || {
+  echo "Rust feed no longer has the expected LLVM configure option" >&2
   exit 1
-fi
-
-# Rust source may be extracted only after make download/defconfig. Disable
-# bootstrap CI LLVM downloads for every bootstrap configuration found here.
-RUST_SRC_DIR="feeds/packages/lang/rust"
-find "$RUST_SRC_DIR" -type f \( -name 'bootstrap.toml' -o -name 'bootstrap.toml.template' \) -print0 |
-while IFS= read -r -d '' file; do
-  if grep -q '^\[llvm\]' "$file"; then
-    sed -i '/^\[llvm\]/,/^\[/ s/^download-ci-llvm *=.*/download-ci-llvm = false/' "$file"
-  else
-    printf '\n[llvm]\ndownload-ci-llvm = false\n' >> "$file"
-  fi
-done
+}
 
 # 移除 openwrt feeds 过时的luci版本
 rm -rf feeds/luci/applications/luci-app-passwall
