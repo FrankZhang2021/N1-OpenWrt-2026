@@ -8,9 +8,9 @@ patch -p1 -f < $(dirname "$0")/luci.patch
 
 # Adjust packages
 
-# mosdns v5 on snapshots/openwrt-25.12 requires newer golang
+# xray-core requires Go 1.27 or newer.
 rm -rf feeds/packages/lang/golang
-git clone https://github.com/sbwml/packages_lang_golang -b 26.x --depth=1 feeds/packages/lang/golang
+git clone https://github.com/sbwml/packages_lang_golang -b 27.x --depth=1 feeds/packages/lang/golang
 
 # Build LLVM from the Rust source tarball. Rust CI expires its binary artifacts.
 RUST_MAKEFILE="feeds/packages/lang/rust/Makefile"
