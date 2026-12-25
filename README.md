@@ -2,6 +2,7 @@
 本固件适配斐讯 N1 旁路由模式，追求轻量，不具备 PPPoE、WiFi 相关功能。<br>
 固件包含 Argon 主题、Argon 配置插件以及下列 luci-app：<br>
 [luci-app-mosdns](https://github.com/sbwml/luci-app-mosdns)：DNS 分流与加速。<br>
+[luci-app-device-gateway](https://github.com/huladabang/luci-app-device-gateway)：按设备 MAC 分配固定 IPv4、网关和 DNS，入口为“网络 → 指定网关”。<br>
 [luci-app-passwall](https://github.com/Openwrt-Passwall/openwrt-passwall)：传统代理工具。内存占用稍低、简单易用。<br>
 [luci-app-arpbind](https://github.com/immortalwrt/luci/tree/openwrt-25.12/applications/luci-app-arpbind)：IP 与 MAC 地址绑定管理。<br>
 [luci-app-ttyd](https://github.com/immortalwrt/luci/tree/openwrt-25.12/applications/luci-app-ttyd)：网页终端，可在浏览器中执行命令。<br>
@@ -23,6 +24,13 @@
 当前源码没有显式关闭 LAN DHCP。ImmortalWrt 的[上游 DHCP 配置](https://github.com/immortalwrt/immortalwrt/blob/openwrt-25.12/package/network/services/dnsmasq/files/dhcp.conf)预设 LAN 地址池起始值为 100、数量为 150、租期为 12 小时；在本项目网段下对应 `192.168.3.100` 至 `192.168.3.249`。不能仅凭“旁路由固件”认定 DHCP 已关闭。<br>
 若由主路由分配地址，请在 N1 的“网络 → 接口 → LAN → DHCP 服务器”中勾选“忽略此接口”，并确认 N1 不额外提供 DHCPv6/RA 服务。关闭 LAN DHCP 不等于关闭 dnsmasq 的 DNS 服务。<br>
 需要经过 N1 的客户端，可手动将 IPv4 网关设为 `192.168.3.2`；也可由主路由通过 DHCP 选项 3 下发该网关，通过选项 6 下发 DNS 地址。N1 自身的网关仍为 `192.168.3.1`。若改由 N1 提供 DHCP，请先关闭主路由的 DHCP，避免重复分配。
+
+## 按设备指定网关与 DNS
+
+`luci-app-device-gateway` 与 MosDNS 一样，在构建时从上游源码获取并编入固件；同时预装同步脚本需要的 `flock`。上游 v1.0.0 仅提供 IPK，本项目通过 ImmortalWrt 25.12 构建系统生成对应的软件包格式。上游目前实测的是 ImmortalWrt 24.10，本项目的 25.12 运行效果仍需刷机后验证。<br>
+在“网络 → 指定网关”中添加网关预设和设备规则。插件通过本机 dnsmasq 的 DHCPv4 标签下发固定 IP、网关（选项 3）及 DNS（选项 6），因此需要由 N1 实际提供 DHCPv4。若 DHCP 由主路由提供，应在主路由侧设置这些选项；仅将插件装在旁路由上，无法改变主路由下发的租约。<br>
+设备使用 N1 的 MosDNS 时，可将其 DNS 指向 `192.168.3.2`，由 dnsmasq 转交 MosDNS；插件中的 DNS 字段填写 IPv4 地址。保存规则后，让客户端重新获取租约，并核对实际收到的地址、网关和 DNS。IPv6 默认路由仍由 RA 等机制管理。<br>
+上游默认启用插件但不预设设备规则，具体网关和 DNS 需自行添加。
 
 ## DNS
 
