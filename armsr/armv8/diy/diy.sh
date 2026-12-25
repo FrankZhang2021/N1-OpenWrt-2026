@@ -26,6 +26,7 @@ grep -Fq -- '--set=llvm.download-ci-llvm=false' "$RUST_MAKEFILE" || {
 # 移除 openwrt feeds 过时的luci版本
 rm -rf feeds/luci/applications/luci-app-passwall
 rm -rf feeds/luci/applications/luci-app-mosdns
+rm -rf feeds/luci/applications/luci-app-device-gateway
 rm -rf feeds/packages/net/v2ray-geodata
 rm -rf feeds/packages/net/v2dat
 rm -rf feeds/packages/net/mosdns
@@ -40,12 +41,14 @@ rm -rf package/v2dat
 # Clone packages
 git clone https://github.com/Openwrt-Passwall/openwrt-passwall --depth=1 clone/passwall
 git clone https://github.com/sbwml/luci-app-mosdns -b v5 --depth=1 clone/mosdns
+git clone https://github.com/huladabang/luci-app-device-gateway -b main --depth=1 clone/device-gateway
 git clone https://github.com/sbwml/v2ray-geodata --depth=1 clone/v2ray-geodata
 git clone https://github.com/jerrykuku/luci-theme-argon --depth=1 package/luci-theme-argon
 git clone https://github.com/jerrykuku/luci-app-argon-config --depth=1 package/luci-app-argon-config
 
 cp -rf clone/passwall/luci-app-passwall feeds/luci/applications/
 cp -rf clone/mosdns/luci-app-mosdns feeds/luci/applications/
+cp -rf clone/device-gateway feeds/luci/applications/luci-app-device-gateway
 cp -rf clone/v2ray-geodata feeds/packages/net/
 cp -rf clone/mosdns/mosdns feeds/packages/net/
 cp -rf clone/mosdns/geo2txt feeds/packages/net/

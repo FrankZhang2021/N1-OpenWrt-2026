@@ -67,6 +67,8 @@ jobs:
       working-directory: ./openwrt
       run: |
         make defconfig
+        grep -qx 'CONFIG_PACKAGE_luci-app-device-gateway=y' .config
+        grep -qx 'CONFIG_PACKAGE_flock=y' .config
         make download -j$(( $(nproc) * 2 ))
         find dl -size -1k -exec rm -f {} \;
 
