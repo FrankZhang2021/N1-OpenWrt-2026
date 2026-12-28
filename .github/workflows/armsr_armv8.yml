@@ -67,6 +67,8 @@ jobs:
       working-directory: ./openwrt
       run: |
         make defconfig
+        grep -qx 'CONFIG_PACKAGE_luci-app-adguardhome=y' .config
+        grep -qx 'CONFIG_PACKAGE_adguardhome=y' .config
         grep -qx 'CONFIG_PACKAGE_luci-app-device-gateway=y' .config
         grep -qx 'CONFIG_PACKAGE_flock=y' .config
         make download -j$(( $(nproc) * 2 ))
@@ -94,6 +96,7 @@ jobs:
         ROOTFS="$(TARGET_DIR="$TARGET_DIR" ROOTFS_PATTERN="$ROOTFS_PATTERN" python3 - <<'PY'
         from os import environ
         from pathlib import Path
+        import tarfile
 
         target_dir = Path(environ["TARGET_DIR"])
         rootfs_pattern = environ["ROOTFS_PATTERN"]
@@ -103,6 +106,11 @@ jobs:
             reverse=True,
         )
         if matches:
+            with tarfile.open(matches[0], "r:gz") as rootfs:
+                files = {Path(m.name) for m in rootfs if m.isfile()}
+            for required in ("usr/bin/AdGuardHome", "usr/share/luci/menu.d/luci-app-adguardhome.json"):
+                if Path(required) not in files:
+                    raise SystemExit(f"Missing in N1 rootfs: {required}")
             print(matches[0].as_posix())
         else:
             print("__ROOTFS_NOT_FOUND__")
