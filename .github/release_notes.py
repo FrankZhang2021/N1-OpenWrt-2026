@@ -1,0 +1,66 @@
+"""Generate release notes for the N1 image built by armsr_armv8.yml."""
+
+import os
+import re
+import sys
+from pathlib import Path
+
+
+def package_names(rootfs):
+    # ImmortalWrt may produce a profile-specific or target-wide manifest.
+    prefix = rootfs.name.removesuffix("-targz-rootfs.tar.gz")
+    for name in (prefix, prefix.removesuffix("-generic")):
+        manifest = rootfs.with_name(name + ".manifest")
+        if manifest.is_file() and manifest.stat().st_size:
+            return {line.split()[0] for line in manifest.read_text().splitlines() if line.strip()}
+    # Keep the image publishable if the upstream manifest layout changes.
+    config = Path("openwrt/.config")
+    if not config.is_file():
+        raise SystemExit(f"No package manifest or build config for {rootfs}")
+    print("本次未找到软件包清单，以下列表取自编译配置。\n")
+    return set(re.findall(r"^CONFIG_PACKAGE_([a-z0-9.+-]+)=y$", config.read_text(), re.M))
+
+
+def main(output, rootfs):
+    images = sorted(output.glob("openwrt_s905d_n1_*.img.xz"))
+    if not images:
+        raise SystemExit(f"No N1 image in {output}")
+
+    print("## 斐讯 N1 · ImmortalWrt 25.12\n")
+    print("| 固件版本 | 内核版本 | 镜像文件 |")
+    print("| --- | --- | --- |")
+    for image in images:
+        stem = image.name.removeprefix("openwrt_s905d_n1_").removesuffix(".img.xz")
+        version, sep, kernel = stem.partition("_k")
+        if not sep or not version or not kernel:
+            raise SystemExit(f"Unexpected N1 image name: {image.name}")
+        print(f"| {version} | {kernel} | `{image.name}` |")
+
+    print("\n## 首次使用\n")
+    print("建议首次使用时全新刷写，登录后请立即修改默认密码。\n")
+    print("- 管理地址为 `192.168.3.2`，默认网关为 `192.168.3.1`")
+    print("- 默认账户为 `root`，密码为 `password`")
+
+    print("\n## 内置组件\n")
+    packages = package_names(rootfs)
+    titles = {}
+    for row in Path("README.md").read_text().splitlines():
+        if row.startswith("| ") and "| `luci-" in row:
+            title, package = row.split("|")[2:4]
+            titles[package.strip(" `")] = title.strip().lstrip("[").split("](")[0]
+    for label, prefix in (("LuCI 插件", "luci-app-"), ("主题", "luci-theme-")):
+        names = sorted(p for p in packages if re.fullmatch(prefix + r"[\w.+-]+", p))
+        if not names:
+            raise SystemExit(f"No {prefix} packages found in manifest")
+        print(f"### {label}（{len(names)} 个）\n")
+        for name in names:
+            title = titles.get(name, "")
+            print(f"- {title} `{name}`" if title else f"- `{name}`")
+        print()
+
+    repo = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}"
+    print(f"[配置指南]({repo}#readme) · [本次构建记录]({repo}/actions/runs/{os.environ['GITHUB_RUN_ID']})")
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]), Path(sys.argv[2]))

@@ -138,17 +138,17 @@ jobs:
         SW_FLOWOFFLOAD: 0
         SFE_FLOW: 0
 
+    - name: Generate N1 release notes
+      run: |
+        python3 .github/release_notes.py "$PACKAGED_OUTPUTPATH" \
+          "${{ steps.rootfs.outputs.rootfs }}" > release-notes.md
+
     - name: Upload firmware to release
       uses: softprops/action-gh-release@master
       with:
         tag_name: OpenWrt_${{ env.FILE_DATE }}
         files: ${{ env.PACKAGED_OUTPUTPATH }}/*.img.xz
-        body: |
-          首次使用建议全新刷写
-          * 基本信息
-          IP: 192.168.3.2
-          账户: root
-          密码: password
+        body_path: release-notes.md
 
     - name: Delete old releases
       uses: mgz0227/delete-older-releases@master
