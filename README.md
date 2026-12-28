@@ -2,6 +2,7 @@
 本固件适配斐讯 N1 旁路由模式，追求轻量，不具备 PPPoE、WiFi 相关功能。<br>
 固件包含 Argon 主题、Argon 配置插件以及下列 luci-app：<br>
 [luci-app-mosdns](https://github.com/sbwml/luci-app-mosdns)：DNS 分流与加速。<br>
+[luci-app-adguardhome](https://github.com/immortalwrt/luci/tree/openwrt-25.12/applications/luci-app-adguardhome)：DNS 广告过滤与查询统计，预装核心，默认关闭。<br>
 [luci-app-device-gateway](https://github.com/huladabang/luci-app-device-gateway)：按设备 MAC 分配固定 IPv4、网关和 DNS，入口为“网络 → 指定网关”。<br>
 [luci-app-passwall](https://github.com/Openwrt-Passwall/openwrt-passwall)：传统代理工具。内存占用稍低、简单易用。<br>
 [luci-app-arpbind](https://github.com/immortalwrt/luci/tree/openwrt-25.12/applications/luci-app-arpbind)：IP 与 MAC 地址绑定管理。<br>
@@ -38,6 +39,18 @@
 MosDNS 已安装，但[打包脚本调用的调整函数](https://github.com/unifreq/openwrt_packit/blob/master/public_funcs)会将其 `enabled`、`redirect` 设为 `0`，因此默认不会自动启用 DNS 分流。[当前 MosDNS 配置](https://github.com/sbwml/luci-app-mosdns/blob/v5/luci-app-mosdns/root/etc/config/mosdns)的监听端口为 `5335`。<br>
 需要 DNS 分流时，在 MosDNS 页面配置上游并启用服务及 DNS 转发接管，使客户端请求经 N1 的 dnsmasq 转交 MosDNS；确认解析正常后，再将客户端 DNS 或主路由 DHCP 下发的 DNS 设为 `192.168.3.2`。同时使用 Passwall 时，应协调两者的 DNS 设置，避免重复接管或相互转发形成循环。仅修改客户端 DNS 不会让其他流量自动经过 N1。<br>
 网络配置中的 `delegate '0'` 仅关闭该接口的 IPv6 前缀委派，不代表全面禁用 IPv6，也不保证 IPv6 流量经过 N1。
+
+## AdGuard Home
+
+固件从 ImmortalWrt 25.12 的软件源编译 [AdGuard Home 核心](https://github.com/immortalwrt/packages/tree/openwrt-25.12/net/adguardhome)和 LuCI 管理页面。全新安装时[默认关闭](https://github.com/immortalwrt/packages/blob/openwrt-25.12/net/adguardhome/files/adguardhome.conf)，无需另行下载核心。保留配置升级时，以原有设置为准。
+
+如需同时使用 MosDNS 和 AdGuard Home，可按以下顺序配置。端口仅为示例，请先确认未被占用。
+
+1. 启用 MosDNS，确认 `127.0.0.1:5335` 能独立解析域名。
+2. 在“服务 → AdGuard Home”中启用服务，首次访问 `http://192.168.3.2:3000` 完成初始化。管理页面可保留 3000 端口，DNS 监听设为 `127.0.0.1:5354`，上游填 `127.0.0.1:5335`。
+3. 确认过滤服务可用后，关闭 MosDNS 的自动接管，让 dnsmasq 保留 53 端口，仅向 `127.0.0.1#5354` 转发。检查 PassWall 的 DNS 设置，避免重复接管或将查询转回 dnsmasq。
+
+此时查询路径为 `客户端 → dnsmasq → AdGuard Home → MosDNS → 上游 DNS`。停用 AdGuard Home 前，请先恢复 dnsmasq 的上游设置。
 
 ## 防火墙
 

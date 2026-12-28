@@ -12,6 +12,14 @@ patch -p1 -f < $(dirname "$0")/luci.patch
 rm -rf feeds/packages/lang/golang
 git clone https://github.com/sbwml/packages_lang_golang -b 27.x --depth=1 feeds/packages/lang/golang
 
+# The replacement Go 1.27 feed provides golang/host without a version suffix.
+AGH_MAKEFILE="feeds/packages/net/adguardhome/Makefile"
+sed -i 's|^PKG_BUILD_DEPENDS:=golang1\.27/host$|PKG_BUILD_DEPENDS:=golang/host|' "$AGH_MAKEFILE"
+grep -qx 'PKG_BUILD_DEPENDS:=golang/host' "$AGH_MAKEFILE" || {
+  echo "Check AdGuard Home's Go build dependency against the 27.x feed" >&2
+  exit 1
+}
+
 # Build LLVM from the Rust source tarball. Rust CI expires its binary artifacts.
 RUST_MAKEFILE="feeds/packages/lang/rust/Makefile"
 sed -i \
