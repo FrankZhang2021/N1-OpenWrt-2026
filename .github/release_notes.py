@@ -59,7 +59,9 @@ def main(output, rootfs):
         print()
 
     repo = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}"
-    print(f"[配置指南]({repo}#readme) · [本次构建记录]({repo}/actions/runs/{os.environ['GITHUB_RUN_ID']})")
+    sha = os.environ["GITHUB_SHA"]
+    run = f"{repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}/attempts/{os.environ['GITHUB_RUN_ATTEMPT']}"
+    print(f"[配置指南]({repo}#readme) · [构建提交 `{sha[:7]}`]({repo}/commit/{sha}) · [本次构建记录]({run})")
 
 
 if __name__ == "__main__":

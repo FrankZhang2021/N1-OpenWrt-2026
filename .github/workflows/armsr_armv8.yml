@@ -47,7 +47,6 @@ jobs:
       run: |
         git clone $REPO_URL -b $REPO_BRANCH --single-branch --depth=1 openwrt
         ln -sf /workdir/openwrt $GITHUB_WORKSPACE/openwrt
-        echo "FILE_DATE=$(date +"%Y%m%d")" >> $GITHUB_ENV
 
     - name: Update & Install feeds
       run: |
@@ -75,7 +74,9 @@ jobs:
         find dl -size -1k -exec rm -f {} \;
 
     - name: Compile N1 firmware
+      id: compile
       run: |
+        echo "tag=OpenWrt_$(date +%Y%m%d_%H%M%S)_${GITHUB_RUN_NUMBER}_${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
         chmod -R 755 openwrt
         cd openwrt
         echo -e "$(nproc) thread compile"
@@ -143,12 +144,38 @@ jobs:
         python3 .github/release_notes.py "$PACKAGED_OUTPUTPATH" \
           "${{ steps.rootfs.outputs.rootfs }}" > release-notes.md
 
+    - name: Check release tag is unused
+      env:
+        TAG: ${{ steps.compile.outputs.tag }}
+      run: |
+        git check-ref-format "refs/tags/$TAG"
+        existing=$(git ls-remote --refs origin "refs/tags/$TAG")
+        if [[ -n "$existing" ]]; then
+          echo "::error::Refusing to reuse existing tag $TAG"
+          exit 1
+        fi
+
     - name: Upload firmware to release
       uses: softprops/action-gh-release@master
       with:
-        tag_name: OpenWrt_${{ env.FILE_DATE }}
+        name: ${{ steps.compile.outputs.tag }}
+        tag_name: ${{ steps.compile.outputs.tag }}
+        target_commitish: ${{ github.sha }}
+        fail_on_published_release: true
+        overwrite_files: false
         files: ${{ env.PACKAGED_OUTPUTPATH }}/*.img.xz
         body_path: release-notes.md
+
+    - name: Verify release tag commit
+      env:
+        TAG: ${{ steps.compile.outputs.tag }}
+      run: |
+        git fetch --no-tags --depth=1 origin "refs/tags/$TAG"
+        actual=$(git rev-parse 'FETCH_HEAD^{commit}')
+        if [[ "$actual" != "$GITHUB_SHA" ]]; then
+          echo "::error::Tag $TAG points to $actual, expected $GITHUB_SHA"
+          exit 1
+        fi
 
     - name: Delete old releases
       uses: mgz0227/delete-older-releases@master
