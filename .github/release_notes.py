@@ -9,6 +9,48 @@ import time
 from pathlib import Path
 
 
+# Match proxy engines by package name so helpers and geodata stay out of the table.
+CORE_PACKAGES = {
+    "luci-app-passwall": {
+        "xray-core": "Xray",
+        "sing-box": "sing-box",
+        "sing-box-tiny": "sing-box Tiny",
+        "shadowsocks-rust-sslocal": "Shadowsocks Rust 客户端",
+        "shadowsocks-rust-ssserver": "Shadowsocks Rust 服务端",
+        "shadowsocksr-libev-ssr-local": "ShadowsocksR Local",
+        "shadowsocksr-libev-ssr-redir": "ShadowsocksR Redir",
+        "shadowsocksr-libev-ssr-server": "ShadowsocksR Server",
+        "hysteria": "Hysteria",
+        "naiveproxy": "NaiveProxy",
+        "shadow-tls": "ShadowTLS",
+    },
+    "luci-app-mosdns": {"mosdns": "MosDNS"},
+    "luci-app-adguardhome": {"adguardhome": "AdGuard Home"},
+}
+
+
+def format_version(version):
+    return f"`{version}`" if version else "未提供"
+
+
+def print_core_versions(packages, titles):
+    plugins = [app for app in CORE_PACKAGES if app in packages]
+    if not plugins:
+        return
+    print("### 后台核心程序\n")
+    print("| 所属插件 | 核心程序 | 软件包 | 软件包版本 |")
+    print("| --- | --- | --- | --- |")
+    for app in plugins:
+        title = titles.get(app, app.removeprefix("luci-app-"))
+        cores = CORE_PACKAGES[app]
+        matches = [name for name in cores if name in packages]
+        if not matches:
+            print(f"| {title} | 未识别到核心包 | — | 未提供 |")
+        for name in matches:
+            print(f"| {title} | {cores[name]} | `{name}` | {format_version(packages[name])} |")
+    print()
+
+
 def package_versions(rootfs):
     # ImmortalWrt may produce a profile-specific or target-wide manifest.
     prefix = rootfs.name.removesuffix("-targz-rootfs.tar.gz")
@@ -86,12 +128,13 @@ def main(output, rootfs):
 
     print("\n## 内置组件\n")
     packages = package_versions(rootfs)
-    print("下表列出 LuCI 插件和主题的软件包版本，后台程序的版本可能不同。\n")
+    print("后台核心程序与 LuCI 插件分别列出，版本号包含软件包修订号。\n")
     titles = {}
     for row in Path("README.md").read_text().splitlines():
         if row.startswith("| ") and "| `luci-" in row:
             title, package = row.split("|")[2:4]
             titles[package.strip(" `")] = title.strip().lstrip("[").split("](")[0]
+    print_core_versions(packages, titles)
     for label, prefix in (("LuCI 插件", "luci-app-"), ("主题", "luci-theme-")):
         names = sorted(p for p in packages if re.fullmatch(prefix + r"[\w.+-]+", p))
         if not names:
@@ -101,8 +144,7 @@ def main(output, rootfs):
         print("| --- | --- | --- |")
         for name in names:
             title = titles.get(name, name.removeprefix(prefix))
-            version = f"`{packages[name]}`" if packages[name] else "未提供"
-            print(f"| {title} | `{name}` | {version} |")
+            print(f"| {title} | `{name}` | {format_version(packages[name])} |")
         print()
 
     repo = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}"
