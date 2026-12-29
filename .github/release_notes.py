@@ -30,7 +30,7 @@ def main(output, rootfs):
 
     # Reuse the compile timestamp even when packaging finishes after midnight.
     tag = os.environ["RELEASE_TAG"]
-    if not re.fullmatch(r"OpenWrt_\d{8}_time\d{6}_build\d+_try\d+", tag):
+    if not re.fullmatch(r"OpenWrt_\d{8}_T\d{6}_B\d+_A\d+", tag):
         raise SystemExit(f"Unexpected release tag: {tag}")
     build = tag.removeprefix("OpenWrt_")
     staging = Path("release-images")

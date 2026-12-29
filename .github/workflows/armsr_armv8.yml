@@ -76,7 +76,7 @@ jobs:
     - name: Compile N1 firmware
       id: compile
       run: |
-        echo "tag=OpenWrt_$(date +%Y%m%d_time%H%M%S)_build${GITHUB_RUN_NUMBER}_try${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+        echo "tag=OpenWrt_$(date +%Y%m%d_T%H%M%S)_B${GITHUB_RUN_NUMBER}_A${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
         chmod -R 755 openwrt
         cd openwrt
         echo -e "$(nproc) thread compile"
