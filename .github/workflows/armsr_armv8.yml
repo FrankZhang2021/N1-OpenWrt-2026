@@ -76,7 +76,7 @@ jobs:
     - name: Compile N1 firmware
       id: compile
       run: |
-        echo "tag=OpenWrt_$(date +%Y%m%d_%H%M%S)_${GITHUB_RUN_NUMBER}_${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+        echo "tag=OpenWrt_$(date +%Y%m%d_time%H%M%S)_build${GITHUB_RUN_NUMBER}_try${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
         chmod -R 755 openwrt
         cd openwrt
         echo -e "$(nproc) thread compile"
@@ -139,7 +139,9 @@ jobs:
         SW_FLOWOFFLOAD: 0
         SFE_FLOW: 0
 
-    - name: Generate N1 release notes
+    - name: Prepare N1 firmware and release notes
+      env:
+        RELEASE_TAG: ${{ steps.compile.outputs.tag }}
       run: |
         python3 .github/release_notes.py "$PACKAGED_OUTPUTPATH" \
           "${{ steps.rootfs.outputs.rootfs }}" > release-notes.md
@@ -163,7 +165,8 @@ jobs:
         target_commitish: ${{ github.sha }}
         fail_on_published_release: true
         overwrite_files: false
-        files: ${{ env.PACKAGED_OUTPUTPATH }}/*.img.xz
+        files: release-images/*.img.xz
+        fail_on_unmatched_files: true
         body_path: release-notes.md
 
     - name: Verify release tag commit

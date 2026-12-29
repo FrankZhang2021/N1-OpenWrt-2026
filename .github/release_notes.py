@@ -1,7 +1,8 @@
-"""Generate release notes for the N1 image built by armsr_armv8.yml."""
+"""Stage N1 images with unique filenames and generate matching release notes."""
 
 import os
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -22,19 +23,30 @@ def package_names(rootfs):
 
 
 def main(output, rootfs):
-    images = sorted(output.glob("openwrt_s905d_n1_*.img.xz"))
+    prefix = "openwrt_s905d_n1_"
+    images = sorted(output.glob(f"{prefix}*.img.xz"))
     if not images:
         raise SystemExit(f"No N1 image in {output}")
+
+    # Reuse the compile timestamp even when packaging finishes after midnight.
+    tag = os.environ["RELEASE_TAG"]
+    if not re.fullmatch(r"OpenWrt_\d{8}_time\d{6}_build\d+_try\d+", tag):
+        raise SystemExit(f"Unexpected release tag: {tag}")
+    build = tag.removeprefix("OpenWrt_")
+    staging = Path("release-images")
+    staging.mkdir()
 
     print("## 斐讯 N1 · ImmortalWrt 25.12\n")
     print("| 固件版本 | 内核版本 | 镜像文件 |")
     print("| --- | --- | --- |")
     for image in images:
-        stem = image.name.removeprefix("openwrt_s905d_n1_").removesuffix(".img.xz")
-        version, sep, kernel = stem.partition("_k")
+        suffix = image.name.removeprefix(prefix)
+        version, sep, kernel = suffix.removesuffix(".img.xz").partition("_k")
         if not sep or not version or not kernel:
             raise SystemExit(f"Unexpected N1 image name: {image.name}")
-        print(f"| {version} | {kernel} | `{image.name}` |")
+        asset = staging / f"{prefix}{build}_{suffix}"
+        shutil.copyfile(image, asset)
+        print(f"| {version} | {kernel} | `{asset.name}` |")
 
     print("\n## 首次使用\n")
     print("建议首次使用时全新刷写，登录后请立即修改默认密码。\n")
