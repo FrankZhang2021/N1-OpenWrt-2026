@@ -76,7 +76,9 @@ jobs:
     - name: Compile N1 firmware
       id: compile
       run: |
-        echo "tag=OpenWrt_$(date +%Y%m%d_T%H%M%S)_B${GITHUB_RUN_NUMBER}_A${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+        read -r started_at stamp <<< "$(date '+%s %Y%m%d_T%H%M%S')"
+        echo "started_at=$started_at" >> "$GITHUB_OUTPUT"
+        echo "tag=OpenWrt_${stamp}_B${GITHUB_RUN_NUMBER}_A${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
         chmod -R 755 openwrt
         cd openwrt
         echo -e "$(nproc) thread compile"
@@ -142,6 +144,7 @@ jobs:
     - name: Prepare N1 firmware and release notes
       env:
         RELEASE_TAG: ${{ steps.compile.outputs.tag }}
+        COMPILE_STARTED_AT: ${{ steps.compile.outputs.started_at }}
       run: |
         python3 .github/release_notes.py "$PACKAGED_OUTPUTPATH" \
           "${{ steps.rootfs.outputs.rootfs }}" > release-notes.md

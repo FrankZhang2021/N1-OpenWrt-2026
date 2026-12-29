@@ -1,9 +1,11 @@
 """Stage N1 images with unique filenames and generate matching release notes."""
 
+import hashlib
 import os
 import re
 import shutil
 import sys
+import time
 from pathlib import Path
 
 
@@ -23,6 +25,12 @@ def package_names(rootfs):
 
 
 def main(output, rootfs):
+    elapsed = int(time.time()) - int(os.environ["COMPILE_STARTED_AT"])
+    if elapsed < 0:
+        raise SystemExit("Compile start time is in the future")
+    hours, remainder = divmod(elapsed, 3600)
+    minutes, seconds = divmod(remainder, 60)
+
     prefix = "openwrt_s905d_n1_"
     images = sorted(output.glob(f"{prefix}*.img.xz"))
     if not images:
@@ -37,8 +45,10 @@ def main(output, rootfs):
     staging.mkdir()
 
     print("## 斐讯 N1 · ImmortalWrt 25.12\n")
-    print("| 固件版本 | 内核版本 | 镜像文件 |")
-    print("| --- | --- | --- |")
+    print(f"**编译耗时** {hours} 小时 {minutes} 分 {seconds} 秒（从编译开始到镜像打包完成）\n")
+    print("| 固件版本 | 内核版本 | 固件大小 | 镜像文件 |")
+    print("| --- | --- | --- | --- |")
+    checksums = []
     for image in images:
         suffix = image.name.removeprefix(prefix)
         version, sep, kernel = suffix.removesuffix(".img.xz").partition("_k")
@@ -46,7 +56,17 @@ def main(output, rootfs):
             raise SystemExit(f"Unexpected N1 image name: {image.name}")
         asset = staging / f"{prefix}{build}_{suffix}"
         shutil.copyfile(image, asset)
-        print(f"| {version} | {kernel} | `{asset.name}` |")
+        size = asset.stat().st_size
+        with asset.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        checksums.append(f"{digest}  {asset.name}")
+        print(f"| {version} | {kernel} | {size / 1048576:.1f} MiB（{size:,} 字节） | `{asset.name}` |")
+
+    print("\n### SHA-256 校验值\n")
+    print("请在解压前校验下载的 `.img.xz` 文件。\n")
+    print("```text")
+    print("\n".join(checksums))
+    print("```")
 
     print("\n## 首次使用\n")
     print("建议首次使用时全新刷写，登录后请立即修改默认密码。\n")
