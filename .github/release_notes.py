@@ -9,19 +9,30 @@ import time
 from pathlib import Path
 
 
-def package_names(rootfs):
+def package_versions(rootfs):
     # ImmortalWrt may produce a profile-specific or target-wide manifest.
     prefix = rootfs.name.removesuffix("-targz-rootfs.tar.gz")
     for name in (prefix, prefix.removesuffix("-generic")):
         manifest = rootfs.with_name(name + ".manifest")
-        if manifest.is_file() and manifest.stat().st_size:
-            return {line.split()[0] for line in manifest.read_text().splitlines() if line.strip()}
+        if not manifest.is_file():
+            continue
+        packages = {}
+        for line in manifest.read_text().splitlines():
+            fields = line.split()
+            if not fields or fields[0].startswith("#"):
+                continue
+            # Accept both "name - version" and "name version", including -rN.
+            index = 2 if fields[1:2] == ["-"] else 1
+            version = fields[index] if len(fields) > index else ""
+            packages[fields[0]] = version if re.fullmatch(r"[\w.+:~-]+", version) else None
+        if packages:
+            return packages
     # Keep the image publishable if the upstream manifest layout changes.
     config = Path("openwrt/.config")
     if not config.is_file():
         raise SystemExit(f"No package manifest or build config for {rootfs}")
-    print("本次未找到软件包清单，以下列表取自编译配置。\n")
-    return set(re.findall(r"^CONFIG_PACKAGE_([a-z0-9.+-]+)=y$", config.read_text(), re.M))
+    print("本次未找到软件包清单，以下列表取自编译配置，无法确认版本号。\n")
+    return dict.fromkeys(re.findall(r"^CONFIG_PACKAGE_([a-z0-9.+-]+)=y$", config.read_text(), re.M))
 
 
 def main(output, rootfs):
@@ -74,7 +85,8 @@ def main(output, rootfs):
     print("- 默认账户为 `root`，密码为 `password`")
 
     print("\n## 内置组件\n")
-    packages = package_names(rootfs)
+    packages = package_versions(rootfs)
+    print("下表列出 LuCI 插件和主题的软件包版本，后台程序的版本可能不同。\n")
     titles = {}
     for row in Path("README.md").read_text().splitlines():
         if row.startswith("| ") and "| `luci-" in row:
@@ -85,9 +97,12 @@ def main(output, rootfs):
         if not names:
             raise SystemExit(f"No {prefix} packages found in manifest")
         print(f"### {label}（{len(names)} 个）\n")
+        print("| 组件 | 软件包 | 软件包版本 |")
+        print("| --- | --- | --- |")
         for name in names:
-            title = titles.get(name, "")
-            print(f"- {title} `{name}`" if title else f"- `{name}`")
+            title = titles.get(name, name.removeprefix(prefix))
+            version = f"`{packages[name]}`" if packages[name] else "未提供"
+            print(f"| {title} | `{name}` | {version} |")
         print()
 
     repo = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}"
