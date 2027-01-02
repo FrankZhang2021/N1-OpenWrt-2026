@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 
-# Match proxy engines by package name so helpers and geodata stay out of the table.
+# Map LuCI apps to their backend packages, excluding helpers and geodata.
 CORE_PACKAGES = {
     "luci-app-passwall": {
         "xray-core": "Xray",
@@ -26,6 +26,7 @@ CORE_PACKAGES = {
     },
     "luci-app-mosdns": {"mosdns": "MosDNS"},
     "luci-app-adguardhome": {"adguardhome": "AdGuard Home"},
+    "luci-app-pbr": {"pbr": "PBR"},
 }
 
 
@@ -151,6 +152,8 @@ def main(output, rootfs):
             title, package = row.split("|")[2:4]
             titles[package.strip(" `")] = title.strip().lstrip("[").split("](")[0]
     print_core_versions(packages, titles)
+    if "luci-app-pbr" in packages and "pbr" in packages:
+        print("全新安装默认关闭 PBR，IPv4 上行接口预设为 `lan`。可在「服务 → 策略路由」中配置。\n")
     print_wireguard_versions(packages)
     for label, prefix in (("LuCI 插件", "luci-app-"), ("主题", "luci-theme-")):
         names = sorted(p for p in packages if re.fullmatch(prefix + r"[\w.+-]+", p))

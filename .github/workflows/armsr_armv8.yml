@@ -70,7 +70,7 @@ jobs:
         grep -qx 'CONFIG_PACKAGE_adguardhome=y' .config
         grep -qx 'CONFIG_PACKAGE_luci-app-device-gateway=y' .config
         grep -qx 'CONFIG_PACKAGE_flock=y' .config
-        for package in kmod-wireguard wireguard-tools luci-proto-wireguard; do
+        for package in kmod-wireguard wireguard-tools luci-proto-wireguard pbr luci-app-pbr; do
           grep -qx "CONFIG_PACKAGE_${package}=y" .config || {
             echo "::error::Missing N1 package after defconfig: $package"
             exit 1
@@ -105,6 +105,7 @@ jobs:
         ROOTFS="$(TARGET_DIR="$TARGET_DIR" ROOTFS_PATTERN="$ROOTFS_PATTERN" python3 - <<'PY'
         from os import environ
         from pathlib import Path
+        import shlex
         import tarfile
 
         target_dir = Path(environ["TARGET_DIR"])
@@ -116,13 +117,32 @@ jobs:
         )
         if matches:
             with tarfile.open(matches[0], "r:gz") as rootfs:
-                files = {Path(m.name) for m in rootfs if m.isfile()}
+                files = {Path(m.name): m for m in rootfs if m.isfile()}
+                pbr = files.get(Path("etc/config/pbr"))
+                if not pbr:
+                    raise SystemExit("Missing in N1 rootfs: etc/config/pbr")
+                defaults = {}
+                in_config = False
+                for line in rootfs.extractfile(pbr).read().decode().splitlines():
+                    fields = shlex.split(line, comments=True)
+                    if fields[:1] == ["config"]:
+                        in_config = fields == ["config", "pbr", "config"]
+                    elif in_config and len(fields) == 3 and fields[0] == "option":
+                        defaults[fields[1]] = fields[2]
+                if defaults.get("enabled") != "0" or defaults.get("uplink_interface") != "lan":
+                    raise SystemExit("Expected PBR disabled with IPv4 uplink lan in N1 rootfs")
             for required in (
                 "usr/bin/AdGuardHome",
                 "usr/share/luci/menu.d/luci-app-adguardhome.json",
                 "usr/bin/wg",
                 "lib/netifd/proto/wireguard.sh",
                 "www/luci-static/resources/protocol/wireguard.js",
+                "etc/init.d/pbr",
+                "lib/pbr/cli.uc",
+                "usr/share/luci/menu.d/luci-app-pbr.json",
+                "usr/share/rpcd/acl.d/luci-app-pbr.json",
+                "usr/share/rpcd/ucode/luci.pbr",
+                "www/luci-static/resources/view/pbr/overview.js",
             ):
                 if Path(required) not in files:
                     raise SystemExit(f"Missing in N1 rootfs: {required}")

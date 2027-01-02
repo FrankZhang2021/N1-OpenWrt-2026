@@ -8,6 +8,13 @@ patch -p1 -f < $(dirname "$0")/luci.patch
 
 # Adjust packages
 
+# N1 reaches the main router through lan. Only change the packaged PBR defaults.
+PBR_CONFIG="feeds/packages/net/pbr/files/etc/config/pbr"
+sed -i "/^config pbr /,/^$/ {
+  s/option uplink_interface .*/option uplink_interface 'lan'/
+  s/option enabled .*/option enabled '0'/
+}" "$PBR_CONFIG"
+
 # xray-core requires Go 1.27 or newer.
 rm -rf feeds/packages/lang/golang
 git clone https://github.com/sbwml/packages_lang_golang -b 27.x --depth=1 feeds/packages/lang/golang

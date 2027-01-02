@@ -1,6 +1,6 @@
 # 斐讯 N1 旁路由固件 · ImmortalWrt 25.12
 
-面向斐讯 N1（S905D）的轻量级旁路由固件。主路由负责宽带拨号和无线接入，N1 提供代理分流、WireGuard VPN、DNS 过滤、按设备指定网关和流量统计。
+面向斐讯 N1（S905D）的轻量级旁路由固件。主路由负责宽带拨号和无线接入，N1 提供代理分流、WireGuard VPN、策略路由、DNS 过滤、按设备指定网关和流量统计。
 
 [下载最新固件](https://github.com/FrankZhang2021/N1-OpenWrt-2026/releases/latest) · [查看编译记录](https://github.com/FrankZhang2021/N1-OpenWrt-2026/actions/workflows/armsr_armv8.yml) · [查看 N1 编译配置](armsr/armv8/N1/.config)
 
@@ -10,11 +10,12 @@
 
 ## 内置插件、网络协议与主题
 
-当前配置包含 **8 个功能插件、2 个系统插件和 2 个主题**，另提供 [WireGuard VPN](#wireguard-vpn) 协议支持。每个版本的具体清单见对应的 [Release](https://github.com/FrankZhang2021/N1-OpenWrt-2026/releases)。
+当前配置包含 **9 个功能插件、2 个系统插件和 2 个主题**，另提供 [WireGuard VPN](#wireguard-vpn) 协议支持。每个版本的具体清单见对应的 [Release](https://github.com/FrankZhang2021/N1-OpenWrt-2026/releases)。
 
 | 类别 | 组件 | 软件包 | 主要用途 |
 | --- | --- | --- | --- |
 | 功能插件 | [PassWall](https://github.com/Openwrt-Passwall/openwrt-passwall) | `luci-app-passwall` | 代理管理与流量分流 |
+| 功能插件 | [PBR 策略路由](https://github.com/immortalwrt/luci/tree/openwrt-25.12/applications/luci-app-pbr) | `luci-app-pbr` | 按来源设备或目标地址选择出口，默认关闭 |
 | 功能插件 | [MosDNS](https://github.com/sbwml/luci-app-mosdns) | `luci-app-mosdns` | DNS 分流与加速，默认关闭 |
 | 功能插件 | [AdGuard Home](https://github.com/immortalwrt/luci/tree/openwrt-25.12/applications/luci-app-adguardhome) | `luci-app-adguardhome` | DNS 广告过滤与查询统计，核心已内置，默认关闭 |
 | 功能插件 | [指定网关](https://github.com/huladabang/luci-app-device-gateway) | `luci-app-device-gateway` | 按 MAC 地址分配固定 IPv4、网关和 DNS，需由 N1 提供 DHCPv4 |
@@ -38,7 +39,7 @@ GitHub Actions 每月 1 日 UTC 00:00（北京时间 08:00）定时构建，也�
 
 “WireGuard VPN”表单独列出 `luci-proto-wireguard` 和 `wireguard-tools` 的版本。打包时会用 Flippy 内核和模块替换原有模块，因此不展示原始清单中的 `kmod-wireguard` 版本。构建流程会检查根文件系统中的 `wg`、netifd 接口脚本和 LuCI 协议文件，并在镜像卸载前检查最终内核的 WireGuard 模块或内建支持。
 
-“后台核心程序”表会逐项列出 PassWall 随固件打包的代理核心（如 Xray、sing-box 和 Shadowsocks Rust），以及 MosDNS（`mosdns`）和 AdGuard Home（`adguardhome`）的后台程序。表中版本对应构建时的软件包，刷机后手动更新或切换核心不会改变发布说明。
+“后台核心程序”表会逐项列出 PassWall 随固件打包的代理核心（如 Xray、sing-box 和 Shadowsocks Rust），以及 MosDNS（`mosdns`）、AdGuard Home（`adguardhome`）和 PBR（`pbr`）的后台程序。“LuCI 插件”表单独列出管理界面（包括 `luci-app-pbr`）的版本。表中版本对应构建时的软件包，刷机后手动更新或切换核心不会改变发布说明。
 
 发布说明会显示编译耗时，从编译开始计至镜像打包完成，不含环境准备、依赖下载和上传时间。每个 `.img.xz` 文件都会列出压缩包大小（MiB 和字节数）及 SHA-256 校验值。请在解压前校验下载的文件。在 macOS 上可运行 `shasum -a 256 <文件名>`，在 Linux 上可运行 `sha256sum <文件名>`，将输出的 64 位十六进制值与发布说明中对应文件的校验值比对。
 
@@ -56,7 +57,7 @@ Release 名称、Git 标签和下载文件名共用同一个编译时间（北�
 ## 网络与服务说明
 
 默认 LAN 接口为 `eth0`，管理地址为 `192.168.3.2/24`，上游网关为 `192.168.3.1`，未配置独立 WAN 接口。使用其他网段时，请同步修改 N1 的地址、网关及客户端设置。<br>
-本仓库仅覆盖 `/etc/config/network`，没有提供自定义 `/etc/config/dhcp` 或 `/etc/config/firewall`；以下说明基于当前上游源码与打包逻辑，最终配置还会受构建时的上游版本、插件及保留的旧配置影响。
+本仓库提供 `/etc/config/network` 并调整 PBR 的默认设置，未提供自定义 `/etc/config/dhcp` 或 `/etc/config/firewall`。最终配置还会受构建时的上游版本、插件及保留的旧配置影响。
 
 ### DHCP
 
@@ -95,6 +96,14 @@ MosDNS 已安装，但[打包脚本调用的调整函数](https://github.com/uni
 全新安装时不创建 WireGuard 接口，不预置密钥、对端、路由或防火墙规则。保留配置升级时，已有的隧道配置可能继续生效。
 
 在 LuCI 的「网络 → 接口 → 添加新接口」中选择「WireGuard VPN」，按需配置接口、对端和允许的 IP 范围。启用前请核对路由和防火墙区域，避免与 PassWall 分流或现有 DNS 设置冲突。保存并应用后，可通过 SSH 运行 `wg show` 查看接口和最近一次握手时间。
+
+### PBR 策略路由
+
+固件内置 [PBR 服务](https://github.com/immortalwrt/packages/tree/openwrt-25.12/net/pbr)和 LuCI 管理页面。全新安装时 PBR 默认关闭，无活动策略。N1 通过单网口连接主路由，因此 PBR 的 IPv4 上行接口预设为逻辑接口 `lan`。保留配置升级或改用独立 WAN 时，请在「服务 → 策略路由 → 高级设置」中核对上行接口。
+
+如需让一台设备使用 WireGuard，先确认设备的网关指向 N1，且隧道和防火墙转发已配置好。在 PassWall 访问控制中将该设备设为「不代理」，再在 PBR 中按设备的固定源 IP 选择 WireGuard 出口。避免为同一设备重复添加手动策略路由。启用后可用 `/etc/init.d/pbr status` 检查策略，并从该设备验证出口和局域网访问。
+
+PBR 只处理经过 N1 的流量。按客户端 IPv4 地址匹配的策略不会自动覆盖 IPv6 或 MosDNS 从 N1 本机发出的上游查询。
 
 ### 防火墙
 
