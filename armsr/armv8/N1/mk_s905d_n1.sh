@@ -174,6 +174,17 @@ write_banner
 config_first_run
 create_snapshot "etc-000"
 write_uboot_to_disk
+# The packer replaces the rootfs modules with those of the selected Flippy kernel.
+modules_dir="$TGT_ROOT/lib/modules/$KERNEL_VERSION"
+if ! find "$modules_dir" -type f -size +0c \
+    \( -name wireguard.ko -o -name wireguard.ko.xz -o -name wireguard.ko.gz -o -name wireguard.ko.zst \) \
+    -print -quit | grep -q . && \
+    ! grep -Eq '(^|/)wireguard\.ko$' "$modules_dir/modules.builtin" 2>/dev/null; then
+    echo "Missing WireGuard support in N1 kernel $KERNEL_VERSION" >&2
+    clean_work_env
+    exit 1
+fi
+echo "Verified WireGuard support in N1 kernel $KERNEL_VERSION"
 clean_work_env
 mv ${TGT_IMG} ${OUTPUT_DIR} && sync
 echo "镜像已生成! 存放在 ${OUTPUT_DIR} 下面!"

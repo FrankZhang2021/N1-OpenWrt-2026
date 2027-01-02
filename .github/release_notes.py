@@ -33,6 +33,22 @@ def format_version(version):
     return f"`{version}`" if version else "未提供"
 
 
+def print_wireguard_versions(packages):
+    components = {
+        "luci-proto-wireguard": "LuCI 协议支持",
+        "wireguard-tools": "命令行工具 `wg`",
+    }
+    if not components.keys() & packages.keys():
+        return
+    print("### WireGuard VPN\n")
+    print("全新安装默认不创建隧道。可在 LuCI 的「网络 → 接口 → 添加新接口」中选择 WireGuard VPN。\n")
+    print("| 组件 | 软件包 | 软件包版本 |")
+    print("| --- | --- | --- |")
+    for name, title in components.items():
+        print(f"| {title} | `{name}` | {format_version(packages.get(name))} |")
+    print()
+
+
 def print_core_versions(packages, titles):
     plugins = [app for app in CORE_PACKAGES if app in packages]
     if not plugins:
@@ -135,6 +151,7 @@ def main(output, rootfs):
             title, package = row.split("|")[2:4]
             titles[package.strip(" `")] = title.strip().lstrip("[").split("](")[0]
     print_core_versions(packages, titles)
+    print_wireguard_versions(packages)
     for label, prefix in (("LuCI 插件", "luci-app-"), ("主题", "luci-theme-")):
         names = sorted(p for p in packages if re.fullmatch(prefix + r"[\w.+-]+", p))
         if not names:

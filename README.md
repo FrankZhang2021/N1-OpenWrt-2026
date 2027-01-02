@@ -1,6 +1,6 @@
 # 斐讯 N1 旁路由固件 · ImmortalWrt 25.12
 
-面向斐讯 N1（S905D）的轻量级旁路由固件。主路由负责宽带拨号和无线接入，N1 提供代理分流、DNS 过滤、按设备指定网关和流量统计。
+面向斐讯 N1（S905D）的轻量级旁路由固件。主路由负责宽带拨号和无线接入，N1 提供代理分流、WireGuard VPN、DNS 过滤、按设备指定网关和流量统计。
 
 [下载最新固件](https://github.com/FrankZhang2021/N1-OpenWrt-2026/releases/latest) · [查看编译记录](https://github.com/FrankZhang2021/N1-OpenWrt-2026/actions/workflows/armsr_armv8.yml) · [查看 N1 编译配置](armsr/armv8/N1/.config)
 
@@ -8,9 +8,9 @@
 
 建议首次使用时全新刷写。默认管理地址为 `192.168.3.2`，上游网关为 `192.168.3.1`。首次登录后请修改默认密码。若主路由已提供 DHCP，请先核对下方的 [DHCP 设置](#dhcp)，避免两台设备同时分配地址。
 
-## 内置插件与主题
+## 内置插件、网络协议与主题
 
-当前配置包含 **8 个功能插件、2 个系统插件和 2 个主题**。每个版本的具体清单见对应的 [Release](https://github.com/FrankZhang2021/N1-OpenWrt-2026/releases)。
+当前配置包含 **8 个功能插件、2 个系统插件和 2 个主题**，另提供 [WireGuard VPN](#wireguard-vpn) 协议支持。每个版本的具体清单见对应的 [Release](https://github.com/FrankZhang2021/N1-OpenWrt-2026/releases)。
 
 | 类别 | 组件 | 软件包 | 主要用途 |
 | --- | --- | --- | --- |
@@ -24,6 +24,7 @@
 | 功能插件 | [Argon 配置](https://github.com/jerrykuku/luci-app-argon-config) | `luci-app-argon-config` | 调整 Argon 主题外观 |
 | 系统插件 | 防火墙 | `luci-app-firewall` | 管理防火墙规则和端口转发 |
 | 系统插件 | 软件包管理 | `luci-app-package-manager` | 安装、更新和卸载软件包 |
+| 网络协议 | [WireGuard VPN](https://github.com/immortalwrt/luci/tree/openwrt-25.12/protocols/luci-proto-wireguard) | `luci-proto-wireguard` | 在 LuCI 中管理 WireGuard 接口和对端 |
 | 主题 | [Argon](https://github.com/jerrykuku/luci-theme-argon) | `luci-theme-argon` | 搭配 Argon 配置插件使用 |
 | 主题 | Bootstrap | `luci-theme-bootstrap` | LuCI 标准主题 |
 
@@ -34,6 +35,8 @@
 GitHub Actions 每月 1 日 UTC 00:00（北京时间 08:00）定时构建，也支持手动触发。成功后自动发布 `.img.xz` 镜像，保留最近 10 个 Release。发布说明从镜像文件名提取固件和内核版本。
 
 发布说明从本次构建的 `.manifest` 清单读取软件包名与版本号，保留 `-r1` 等打包修订号。后台核心程序、LuCI 插件和主题分表列出。缺少清单时，脚本会按编译配置列出组件，无法确认的版本标为“未提供”。
+
+“WireGuard VPN”表单独列出 `luci-proto-wireguard` 和 `wireguard-tools` 的版本。打包时会用 Flippy 内核和模块替换原有模块，因此不展示原始清单中的 `kmod-wireguard` 版本。构建流程会检查根文件系统中的 `wg`、netifd 接口脚本和 LuCI 协议文件，并在镜像卸载前检查最终内核的 WireGuard 模块或内建支持。
 
 “后台核心程序”表会逐项列出 PassWall 随固件打包的代理核心（如 Xray、sing-box 和 Shadowsocks Rust），以及 MosDNS（`mosdns`）和 AdGuard Home（`adguardhome`）的后台程序。表中版本对应构建时的软件包，刷机后手动更新或切换核心不会改变发布说明。
 
@@ -86,6 +89,12 @@ MosDNS 已安装，但[打包脚本调用的调整函数](https://github.com/uni
 3. 确认过滤服务可用后，关闭 MosDNS 的自动接管，让 dnsmasq 保留 53 端口，仅向 `127.0.0.1#5354` 转发。检查 PassWall 的 DNS 设置，避免重复接管或将查询转回 dnsmasq。
 
 此时查询路径为 `客户端 → dnsmasq → AdGuard Home → MosDNS → 上游 DNS`。停用 AdGuard Home 前，请先恢复 dnsmasq 的上游设置。
+
+### WireGuard VPN
+
+全新安装时不创建 WireGuard 接口，不预置密钥、对端、路由或防火墙规则。保留配置升级时，已有的隧道配置可能继续生效。
+
+在 LuCI 的「网络 → 接口 → 添加新接口」中选择「WireGuard VPN」，按需配置接口、对端和允许的 IP 范围。启用前请核对路由和防火墙区域，避免与 PassWall 分流或现有 DNS 设置冲突。保存并应用后，可通过 SSH 运行 `wg show` 查看接口和最近一次握手时间。
 
 ### 防火墙
 

@@ -70,6 +70,12 @@ jobs:
         grep -qx 'CONFIG_PACKAGE_adguardhome=y' .config
         grep -qx 'CONFIG_PACKAGE_luci-app-device-gateway=y' .config
         grep -qx 'CONFIG_PACKAGE_flock=y' .config
+        for package in kmod-wireguard wireguard-tools luci-proto-wireguard; do
+          grep -qx "CONFIG_PACKAGE_${package}=y" .config || {
+            echo "::error::Missing N1 package after defconfig: $package"
+            exit 1
+          }
+        done
         make download -j$(( $(nproc) * 2 ))
         find dl -size -1k -exec rm -f {} \;
 
@@ -111,7 +117,13 @@ jobs:
         if matches:
             with tarfile.open(matches[0], "r:gz") as rootfs:
                 files = {Path(m.name) for m in rootfs if m.isfile()}
-            for required in ("usr/bin/AdGuardHome", "usr/share/luci/menu.d/luci-app-adguardhome.json"):
+            for required in (
+                "usr/bin/AdGuardHome",
+                "usr/share/luci/menu.d/luci-app-adguardhome.json",
+                "usr/bin/wg",
+                "lib/netifd/proto/wireguard.sh",
+                "www/luci-static/resources/protocol/wireguard.js",
+            ):
                 if Path(required) not in files:
                     raise SystemExit(f"Missing in N1 rootfs: {required}")
             print(matches[0].as_posix())
